@@ -4,4 +4,4 @@ defaultTargets = ["T21"]
 
 [[lean_lib]]
 name = "T21"
-roots = ["T21", "Minima", "Anchor", "Pivot", "Arithmetic", "Topology", "General", "Grouping", "Partition", "Transform", "Diagonal", "Layers", "Small", "Three", "Examples", "Bridge"]
+roots = ["T21", "Minima", "Anchor", "Pivot", "Arithmetic", "Topology", "General", "Grouping", "Partition", "Transform", "Diagonal", "Layers", "Small", "Three", "Examples", "Bridge", "Subsets", "FirstLayers", "Antichains", "Marked", "StirlingProof", "VerifiedCounts", "Five", "Six", "Executable", "MomentInputs", "Replay", "ReplayFive", "Colors", "Crosscheck", "Rotation", "Wheels", "MomentFast", "Symmetry", "SymReplay", "Seven", "GroupSizes", "MomentFive", "WheelTriples", "WheelWeights", "Multinomial", "WheelSum", "WheelFour", "SplitReplay", "Eight", "Reduction", "Disjoint", "HighLayers", "Rows", "TupleSums", "Cited"]

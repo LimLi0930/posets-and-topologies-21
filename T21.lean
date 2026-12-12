@@ -1,13 +1,17 @@
-import Minima
-import Anchor
-import Pivot
-import Arithmetic
+import Cited
 import Bridge
+import Crosscheck
+import Reduction
+import ReplayFive
+import Rows
+import TupleSums
 
 /-!
-# Formal results for the 21-point calculation
+# Formal results for counting labeled partial orders and topologies
 
-Run `lake build` for the proofs, then `lake env lean Audit.lean` for their
-dependencies. CheckTables.lean is a separate executable audit of W20 and W21.
-Bridge.lean makes the outstanding hypotheses explicit for actual counts.
+Run lake build for the proofs and lake env lean Audit.lean for their
+types and dependencies. Reduction.correct and Executable.correct give
+unconditional algorithms. Bridge.RequiredInputs records what remains
+for the two decimal totals. CheckTables.lean separately audits the TSVs.
+Cited.lean separates the published counts from the three wheel sums.
 -/

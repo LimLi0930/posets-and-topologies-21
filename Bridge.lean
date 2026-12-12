@@ -1,6 +1,5 @@
-import Examples
-import Layers
-import Arithmetic
+import Executable
+import MomentFive
 
 /-!
 # From enumerated objects to the numerical interface
@@ -35,8 +34,7 @@ theorem split_last (n : Nat) :
     List.map_cons, List.map_nil, append_one, Transform.stirling_self, Nat.one_mul, as_range, Nat.add_comm]
 
 theorem extra21
-    (p : ∀ k, k < 21 → posets k = Arithmetic.prior k)
-    (s : ∀ k, k < 21 → Transform.stirling 21 k = Arithmetic.stirling 21 k) :
+    (p : ∀ k, k < 21 → posets k = Arithmetic.prior k) :
     topologies 21 = posets 21 + Arithmetic.extra 21 := by
   rw [split_last 21]
   unfold Arithmetic.extra
@@ -44,53 +42,43 @@ theorem extra21
   congr 2
   apply List.map_congr_left
   intro k hk
-  rw [s k (List.mem_range.mp hk), p k (List.mem_range.mp hk)]
+  have lt := List.mem_range.mp hk
+  rw [Transform.stirling21 k (Nat.le_of_lt lt), p k lt]
 
 /-- Remaining claims about actual finite objects. No premise supplies either
 21-point total, the count of the empty layer or either summation formula. -/
 structure RequiredInputs : Prop where
-  prior : ∀ k, 4 ≤ k → k < 21 → posets k = Arithmetic.prior k
-  partitions : ∀ k, 2 ≤ k → k < 21 → Transform.stirling 21 k = Arithmetic.stirling 21 k
-  one : Layers.layer 21 1 = 21 * posets 20
-  two : Layers.layer 21 2 = Arithmetic.binom 21 2 * posets 20
-  three : 3 * Layers.layer 21 3 = 21 * Arithmetic.a2
-  four : 4 * Layers.layer 21 4 = 21 * Arithmetic.a3
-  five : 5 * Layers.layer 21 5 = 21 * Arithmetic.a4
-  upper : ∀ k, 6 ≤ k → k ≤ 21 →
-    Arithmetic.marked 21 (Layers.layer 21) k =
-      Arithmetic.binom 21 k * Arithmetic.g21 (21-k)
+  prior : ∀ k, 9 ≤ k → k < 21 → posets k = Arithmetic.prior k
+  three : Antichains.total 20 2 = Arithmetic.a2
+  four : Antichains.total 20 3 = Arithmetic.a3
+  five : Antichains.total 20 4 = Arithmetic.a4
+  upper : ∀ k, 6 ≤ k → k < 16 →
+    Marked.moment (21-k) k = Arithmetic.g21 (21-k)
 
 theorem prior_of_inputs (h : RequiredInputs) (k : Nat) (hk : k < 21) :
     posets k = Arithmetic.prior k := by
-  by_cases h4 : 4 ≤ k
-  · exact h.prior k h4 hk
-  have e : k = 0 ∨ k = 1 ∨ k = 2 ∨ k = 3 := by omega
-  rcases e with rfl | rfl | rfl | rfl
-  · exact posets_zero
-  · exact posets_one
-  · exact posets_two
-  · exact posets_three
+  by_cases h9 : 9 ≤ k
+  · exact h.prior k h9 hk
+  · exact Executable.small_posets k (by omega)
 
-theorem partitions_of_inputs (h : RequiredInputs) (k : Nat) (hk : k < 21) :
-    Transform.stirling 21 k = Arithmetic.stirling 21 k := by
-  by_cases h2 : 2 ≤ k
-  · exact h.partitions k h2 hk
-  have e : k = 0 ∨ k = 1 := by omega
-  rcases e with rfl | rfl
-  · rw [Examples.zero_blocks 20]; decide
-  · rw [Examples.one_block 20]; decide
+theorem upper_of_inputs (h : RequiredInputs) (k : Nat) (lo : 6 ≤ k) (hi : k ≤ 21) :
+    Marked.moment (21-k) k = Arithmetic.g21 (21-k) := by
+  by_cases h16 : 16 ≤ k
+  · exact MomentFive.upper k h16 hi
+  · exact h.upper k lo (by omega)
 
 theorem equations_of_inputs (h : RequiredInputs) :
     Arithmetic.Equations21 (Layers.layer 21) (posets 21) (topologies 21) where
   empty := Layers.no_empty 20
-  one := h.one.trans (congrArg (21 * ·) (prior_of_inputs h 20 (by decide)))
-  two := h.two.trans (congrArg (Arithmetic.binom 21 2 * ·) (prior_of_inputs h 20 (by decide)))
-  three := h.three
-  four := h.four
-  five := h.five
-  upper := h.upper
+  one := FirstLayers.one.trans (congrArg (21 * ·) (prior_of_inputs h 20 (by decide)))
+  two := FirstLayers.two.trans (congrArg (Arithmetic.binom 21 2 * ·) (prior_of_inputs h 20 (by decide)))
+  three := Antichains.three.trans (congrArg (21 * ·) h.three)
+  four := Antichains.four.trans (congrArg (21 * ·) h.four)
+  five := Antichains.five.trans (congrArg (21 * ·) h.five)
+  upper k lo hi := (Marked.marked_moment 21 k hi).trans
+    (congrArg (Arithmetic.binom 21 k * ·) (upper_of_inputs h k lo hi))
   posets := by rw [Layers.sum_layers, as_range]
-  topologies := extra21 (prior_of_inputs h) (partitions_of_inputs h)
+  topologies := extra21 (prior_of_inputs h)
 
 /-- Conditional on RequiredInputs, now about cardinalities of actual
 partial orders and topologies. This file does not construct RequiredInputs. -/

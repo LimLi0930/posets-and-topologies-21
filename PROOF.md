@@ -1,55 +1,91 @@
-# 从有限拓扑到可选图计数
+# 从开集公理到可执行递推
 
-## 验证范围
+## 哪些结论已经证明
 
-`Transform.stirling_transform` 对每个自然数 $n$ 证明
+对有标号的有限集，$T(n)$ 数的是不同的开集族。$P(n)$ 数的是偏序，$S(n,k)$ 数的是把 $n$ 个标签划分为 $k$ 个非空块的方式。空集也在范围内。
 
 $$
-T(n) = \sum_{k=0}^n S(n,k)\,P(k).
+T(n)=\sum_{k=0}^n S(n,k)P(k).
 $$
 
-这里从开集公理定义 $T(n)$，从划分定义第二类斯特林数 $S(n,k)$，从自反、反对称和传递关系定义 $P(k)$。证明包含空集。形式化采用 Lean 4 自定义结构 `Topology.Space`，未引入 mathlib。
+Lean 内核已经证明两个可执行算法对每个自然数 $n$ 都返回这个数学定义下的 $T(n)$。两条路线共享斯特林变换与删点定理。两者都只接收自然数 $n$，都不读取表格。
 
-`Transform.graph_transform` 将每个 $P(k)$ 换成 $k$ 个点上所有非自环有向边构成的可选图的计数。`General.first_deletion` 将任意非空规模的首次删点与 `Pivot.deletion_count` 连接。这里证明的是数学等式。完整枚举使用 `Classical.choice`，不能把这些定义直接当成快速求值程序。
+- [Executable.correct](Executable.lean) 直接在完全可选图上递归删点。
+- [Reduction.correct](Reduction.lean) 按极小元数分层。前两层复用小一阶的偏序数，第 3 至 5 层使用少三个点的轮图，后续各层使用下闭集矩。`Reduction.independent` 证明两个算法的输出相同。
 
-## 按顺序阅读
+`Reduction.twenty_one` 给出 21 点实际基数等于程序返回值的无条件定理。把该返回值进一步认定为仓库列出的十进制整数，还需要完成大规模数值验证。`Bridge.actual_totals_of_inputs` 明列了这一结论的前提。
 
-| 文件 | 可核验的内容 |
+### 已由内核核验的具体数字
+
+| 标签数 $n$ | 偏序数 $P(n)$ | 拓扑数 $T(n)$ |
+|---:|---:|---:|
+| 0 | 1 | 1 |
+| 1 | 1 | 1 |
+| 2 | 3 | 4 |
+| 3 | 19 | 29 |
+| 4 | 219 | 355 |
+| 5 | 4,231 | 6,942 |
+| 6 | 130,023 | 209,527 |
+| 7 | 6,129,859 | 9,535,241 |
+| 8 | 431,723,379 | 642,779,354 |
+
+在 21 点本身，[HighLayers.six](HighLayers.lean) 已无条件证明如下六层。$L(n,k)$ 表示恰有 $k$ 个极小元的有标号偏序数。
+
+| $k$ | $L(21,k)$ |
+|---:|---:|
+| 16 | 30662583797614139558032822515 |
+| 17 | 1942440557714773400302515 |
+| 18 | 24799482103917642870 |
+| 19 | 58212069872670 |
+| 20 | 22020075 |
+| 21 | 1 |
+
+[Rows.lean](Rows.lean) 对 W21 中 7 个代表和 W20 中 8 个代表的数值给出独立证明。定理名的后缀是原 TSV 的行号，从 1 开始。例如 [W21 第 2340 行](W21.tsv#L2340) 的中心为空，三个互不相邻的外圈组各有 6 个点。由 [Disjoint.odd_count](Disjoint.lean) 分解为 $P(6)^3=2198166306322167$。这些定理写明了各组大小和具体数值。TSV 文件仍由独立的运行时程序读取。
+
+## 证明路线
+
+| 数学步骤 | 对应文件与核验内容 |
 |---|---|
-| [Topology.lean](Topology.lean) | 有限拓扑与预序互逆。一个点的最小开邻域是它的主上集。 |
-| [Partition.lean](Partition.lean) | 互相可达恰好表示开邻域相同。取商得到偏序，反向拉回唯一恢复预序。按划分求和时，每个实际划分出现一次。 |
-| [General.lean](General.lean) | 普通偏序、严格偏序和完全双向可选图的合法选边之间的双射。 |
-| [Grouping.lean](Grouping.lean)、[Transform.lean](Transform.lean)、[Diagonal.lean](Diagonal.lean) | 按块数分组，证明斯特林变换及 $S(n,n)=1$。 |
-| [Layers.lean](Layers.lean) | 按实际极小元数过滤全部偏序，各层之和等于偏序数。非空有限偏序至少有一个极小元。 |
-| [Small.lean](Small.lean)、[Three.lean](Three.lean)、[Examples.lean](Examples.lean) | 对 2 点、3 点显式核验所有删点分支及余图，得到 $P(2)=3$ 和 $P(3)=19$。从定义证明 $T(0),T(1),T(2),T(3)$ 依次为 1、1、4、29。此路径不导入 Arithmetic.lean，也不读取 W 表。 |
-| [Bridge.lean](Bridge.lean) | 构造原先的 `Equations21`，把算术结果与真实计数连接。结论 `actual_totals_of_inputs` 仍要求 `RequiredInputs`。 |
+| 拓扑、预序、划分 | [Topology](Topology.lean) 从开集公理出发，构造有限拓扑与预序的双射。[Partition](Partition.lean) 取拓扑不可区分关系的商，得到块上的偏序。 |
+| 斯特林变换 | [Transform](Transform.lean) 按块数分组。[StirlingProof](StirlingProof.lean) 证明加入新标签的递推，核对 21 点用到的全部系数。 |
+| 可选图与删点 | [General](General.lean)、[Pivot](Pivot.lean) 连接偏序、严格偏序与图的合法选边。[VerifiedCounts](VerifiedCounts.lean) 将所有递归步骤实现为终止程序，证明 `solve_correct` 和 `compute_correct`。 |
+| 极小元与反链 | [Minima](Minima.lean)、[FirstLayers](FirstLayers.lean)、[Antichains](Antichains.lean) 证明固定标签双射和 $(k+1)L(n+1,k+1)=(n+1)A_k(n)$。$A_k(n)$ 是所有偏序中 $k$ 元反链的总数。 |
+| 下闭集矩 | [Marked](Marked.lean) 用两种方式数标记极小元的偏序。[MomentInputs](MomentInputs.lean)、[MomentFast](MomentFast.lean)、[MomentFive](MomentFive.lean) 核验 0 至 5 点用到的矩。[HighLayers](HighLayers.lean) 证明逐层反解的正确性。 |
+| 七色轮图 | [Colors](Colors.lean) 从固定不可比点对得到七色。[Rotation](Rotation.lean) 证明切口取补反向、轮图的区间性质和旋转反射保值。[GroupSizes](GroupSizes.lean) 表明计数只依赖七组大小。 |
+| 三个反链总数 | [Wheels](Wheels.lean) 数二元反链。[WheelTriples](WheelTriples.lean)、[WheelWeights](WheelWeights.lean) 按指定第三点或中心大小数三元反链。[WheelFour](WheelFour.lean) 把实际严格偏序与 [Anchor](Anchor.lean) 的符号矩阵对应起来，用固定四标签的加倍权重数四元反链。 |
+| 归并 | [Multinomial](Multinomial.lean) 证明每个有序七元组的多项式系数。[WheelSum](WheelSum.lean) 证明总权重为 $7^n$ 和二元反链的按组求和公式。[TupleSums](TupleSums.lean) 将三元、四元反链按组求和，其中四元项先固定两个有序颜色，再按其余 16 个点的组大小求和。 |
+| 精确整数 | [Arithmetic](Arithmetic.lean) 给出分层方程的唯一解。[Bridge](Bridge.lean) 把实际基数连接到这些方程。[Crosscheck](Crosscheck.lean) 证明可用另三个下闭集矩替代三个反链数。 |
 
-## 21 点还缺什么
+## 21 点整数还需要哪些证明
 
-`Bridge.RequiredInputs` 是一个明列待证命题的结构。项目没有提供该结构的实例。检查公理依赖时，定理自身的形参不会出现在公理列表里，需同时看定理类型和此前提的字段。
+主定理 [Cited.totals](Cited.lean) 以 `LowerCounts` 引用 22 个[文献数据推得的低阶结果](SOURCES.md)，以 `WheelChecks` 表示本项目还需核验的 3 个轮图加权和。`Cited.equivalent` 证明这两组前提合起来等价于 [Bridge.RequiredInputs](Bridge.lean) 的 **25 个数值等式**。
 
-1. **低阶数字。** 证明 $4\le k\le20$ 的偏序实际计数与 `Arithmetic.prior` 一致。证明 $2\le k\le20$ 时，21 个标签的 $k$ 块划分数等于算术模块按容斥计算的值。对角项和 0、1 块的边界已证明。
-2. **前五层。** 把固定标签双射提升为对所有标签集的总计数。将四标签权重恒等式、七色图、切口变换、对称轨道和加权求和连接起来，证明第 3 至 5 层中用到的三个数确实等于反链总数。
-3. **其余各层。** 将标记极小元的双计数与下闭集矩联系起来，核实所用的低阶直方图或等价证书。
-4. **逐图数值。** 若沿用轮图路线，需证明 W21 中 11,845 个代表的数值。W20 的 8,925 行是对照实验。直接把核对程序运行成功当作 Lean 证明，无法消除以上前提。另一条数学路线是从完全可选图直接认证各阶偏序总数，绕过轮图，但成本需实测。
+| 对象 | 待证的范围 | 项数 |
+|---|---|---:|
+| 低阶偏序数 | $P(9),\ldots,P(20)$ 与 `Arithmetic.prior` 一致 | 12 |
+| 反链总数 | $A_2(20), A_3(20), A_4(20)$ 分别与 `a2`、`a3`、`a4` 一致 | 3 |
+| 下闭集矩 | $G_{21}[m]=\sum_{\lvert Q\rvert=m}d(Q)^{21-m}$ 与 `g21` 一致，$6\le m\le15$，$d(Q)$ 是下闭集数 | 10 |
 
-## 建议怎样试验计算证书
+[Crosscheck.equivalent](Crosscheck.lean) 证明上述条件等价于核验 12 个偏序数和 $6\le m\le18$ 的 13 个下闭集矩。这是同一组任务的另一种表达，验证其中一条路线就足够了。16 至 18 点的矩在这里是待核验的目标值。
 
-先在极小规模比较直接枚举、删点和证书三个结果。以已核验的三点九分支为样例，先采用固定删点次序和无优化规则。证明检查器接受时，声明值必等于 `Pivot.count`。
+采用轮图路线时，未归并的 18 个标签已有 $7^{18}=1,628,413,597,910,449$ 种着色。按组大小和二面体对称归并之后，[W21.tsv](W21.tsv) 有 11,845 个代表。完整的表格证明还需覆盖其余代表，证明文件中的代表恰好覆盖所有轨道，并把实际表格求和接到定理上。辅助程序能检查轨道覆盖、权重和总和。它不产生这些证明。
 
-- 使用可共享的有向无环图表示证书，子节点先于父节点。证书要给出完整可核对的图，哈希只作索引。每条边对应的子图必须可以重新算出，检查区间不变量与标签变换。
-- 检查器独立生成所有合法分支，核查每支恰好出现一次、子图相同、所有子项之和等于父项。空图的值为 1。叶节点引用的团计数也要有证明。
-- 试验时故意漏掉一个分支、重复一个分支、改动一个子图或一个计数，检查器应当全部拒绝。再计量不同状态数、证书体积和验证耗时。
-- 孪生点压缩、连通分量分解、按对称性合并和线性消元都要有对应的保值证明。只有已证明的优化才能进入可信的证书路径。不要直接记录全部缓存调用。
-- 最终把解析后的证书、核验成功的证明和正确性定理组合，得到具体图的计数等式。仅输出成功提示的运行时检查仍是辅助证据。
+## 怎样复核
 
-## 复现
-
-在完整项目根目录使用 Lean 4.19.0 运行以下命令。
+在仓库根目录用 Lean 4.19.0 执行下列命令。只依赖 Lean 自带的库，完整构建需要几分钟和数 GB 内存。
 
 ```sh
 lake build
 lake env lean Audit.lean
+lake env lean --run CheckTables.lean W20.tsv W21.tsv
+python3 verify.py --sources
+python3 verify.py
 ```
 
-第一条编译证明，第二条打印主要定理类型、`RequiredInputs` 的字段和公理依赖。`lake env lean --run CheckTables.lean W20.tsv W21.tsv` 可另行核验数据表的覆盖与加权和。
+[Audit.lean](Audit.lean) 打印主要定理的类型、前提结构和公理依赖。一个定理所需的形参不会出现在 `#print axioms` 的列表里，核查时要同时看类型。仓库的 CI 只允许 `propext`、`Classical.choice` 和 `Quot.sound` 三项标准依赖。
+
+### 复现计算证书
+
+[Replay](Replay.lean) 逐支核验共享子图，包含漏支、多支、错误子图、错误叶值、引用越界的拒绝测试。[SymReplay](SymReplay.lean) 还核查每个标签置换及逆映射和全部邻接项。[SplitReplay](SplitReplay.lean) 分批核验八点证书的 213 个节点和 5,574 条引用。每一批在内核中核验，再由证明拼接。
+
+可在仓库根目录运行 `python3 generate_counts.py 8` 重建 [Eight.lean](Eight.lean) 的候选证书，数字换成 6 或 7 可重建相应文件。生成器只输出文本，是否接受由 Lean 内核决定。三位编码支持一次重标号至多 8 个剩余顶点，更大的子图需要扩展证书格式或使用另外的归约。

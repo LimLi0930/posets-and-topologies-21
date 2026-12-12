@@ -4,16 +4,113 @@ Stirling transform. No use of the expected P(21), T(21) or modular results
 until the final check. Python 3.10+, standard library. Run without -O.
 Pass a file of newly evaluated rows for a separate comparison of graph values.
 """
-from pathlib import Path
+import csv
+from hashlib import sha256
+import json
 from math import comb, factorial, prod
-import sys,json
-base=Path(__file__).resolve().parent
-P,G20,G21=json.loads((base/'inputs.json').read_text())
+from pathlib import Path
+import re
+import sys
+
+base = Path(__file__).resolve().parent
+
+# Rafael Ayala, arXiv:2612.07927, Table 2. See SOURCES.md for attribution.
+G17_3 = 18539029019606797121385291203257246065878
+
+
+def source_lines(name, digest):
+    # Normalize line endings for checkouts with automatic CRLF conversion.
+    text = (base / name).read_text(encoding="utf-8")
+    if sha256(text.encode()).hexdigest() != digest:
+        raise ValueError(f"{name} differs from the cited data release")
+    return text.splitlines()
+
+
+def rebuild_inputs():
+    """Rebuild all three arrays before reading the project's wheel tables."""
+    hist = {0: [(1, 1)]}
+    for line in source_lines("ayala_d_histograms.txt",
+                             "f27de5b782a2dd9a2c230359f38f52d1e32712768962b8936edeb2f6179503f6"):
+        if not line.strip() or line.startswith("#"):
+            continue
+        if header := re.fullmatch(r"d-histogram for n=(\d+):", line):
+            m = int(header[1])
+            hist[m] = []
+        elif entry := re.fullmatch(r"\s*d=(\d+): (\d+)", line):
+            hist[m].append((int(entry[1]), int(entry[2])))
+        else:
+            raise ValueError(f"Unexpected histogram line {line!r}")
+
+    rows = csv.DictReader(source_lines("ayala_moments.csv",
+                          "eb139efdea5427089520dec628947794f3e8516f4ac564aefeb3c43d8aacc759"))
+    published = {int(r["m"]): [int(r[f"G_m_{k}"]) for k in range(5)] for r in rows}
+    if set(hist) != set(range(16)) or set(published) != set(range(17)):
+        raise ValueError("Incomplete lower-order data")
+
+    def moment(m, k):
+        if m in hist:
+            return sum(count * d**k for d, count in hist[m])
+        if m == 16 and 0 <= k <= 4:
+            return published[16][k]
+        if (m, k) == (17, 3):
+            return G17_3
+        raise ValueError(f"Missing input G({m},{k})")
+
+    for m in range(16):
+        if [moment(m, k) for k in range(5)] != published[m]:
+            raise ValueError(f"Source tables disagree at size {m}")
+
+    # Solve the triangular marked-minima equations down to k = 3.
+    # L(n,1) + L(n,2) uses only P(n-1). No W20 or W21 data enter here.
+    posets = [moment(m, 0) for m in range(16)]
+    for n in range(16, 21):
+        layers = [0] * (n + 1)
+        for k in range(n, 2, -1):
+            marked = comb(n, k) * moment(n - k, k)
+            layers[k] = marked - sum(comb(j, k) * layers[j] for j in range(k + 1, n + 1))
+            if layers[k] <= 0:
+                raise ValueError(f"Invalid layer L({n},{k})")
+        posets.append((n + comb(n, 2)) * posets[-1] + sum(layers))
+    if posets[16] != published[16][0]:
+        raise ValueError("P(16) disagrees with the published moment table")
+
+    g20 = [moment(m, 20 - m) for m in range(18)]
+    g21 = [moment(m, 21 - m) for m in range(16)]
+    return posets, g20, g21
+
+
+P, G20, G21 = rebuild_inputs()
+if [P, G20, G21] != json.loads((base / "inputs.json").read_text(encoding="utf-8")):
+    raise ValueError("Published lower-order inputs disagree with inputs.json")
 
 def ratio(a,b):
     q,r=divmod(a,b)
     if r:raise ArithmeticError((a,b))
     return q
+
+
+def fixed_four(wheels):
+    """Recompute A4 by the fixed-label formula of TupleSums.quadruples."""
+    # Removing two center labels enumerates each 16-label profile once.
+    # Only the center and the two opposite, equal-sign colors contribute.
+    doubled = profiles = 0
+    for center, *rim in wheels:
+        if center < 2:
+            continue
+        sizes = [center - 2, *rim]
+        profiles += 1
+        weight = ratio(factorial(16), prod(factorial(x) for x in sizes))
+        for i in (0, 1, 4):
+            for j in (0, 1, 4):
+                score = 2 if i == j else (-1 if 0 in (i, j) else -4)
+                sizes[i] += 1
+                sizes[j] += 1
+                doubled += score * weight * wheels[tuple(sizes)]
+                sizes[j] -= 1
+                sizes[i] -= 1
+    assert profiles == comb(22, 6) and doubled >= 0
+    return comb(20, 4) * ratio(doubled, 2)
+
 
 def count(N,fn,G):
     n=N-1
@@ -44,6 +141,8 @@ def count(N,fn,G):
         quad+=(a*(a-1)+b*(b-1)-(a+b)*c-4*a*b+c*(c-1))*w
     assert mass==7**d
     A=[ratio(n*(n-1)*x,y) for x,y in [(pair,2),(triple,6),(quad,24)]]
+    if N == 21:
+        assert fixed_four(complete) == A[2]
     L=[0,N*P[n],comb(N,2)*P[n]]
     for j,x in enumerate(A,start=3):L.append(ratio(N*x,j))
     for k in range(6,N+1):
@@ -71,6 +170,11 @@ def count(N,fn,G):
 
 if __name__=='__main__':
     if not __debug__:raise RuntimeError('Please keep assertions enabled')
+    if sys.argv[1:] == ["--sources"]:
+        print("Reproduced all 55 values in inputs.json from the cited lower-order data.")
+        print("P(19) =", P[19])
+        print("P(20) =", P[20])
+        raise SystemExit(0)
     w20=count(20,base/'W20.tsv',G20)
     w21=count(21,base/'W21.tsv',G21)
     require_full=None
