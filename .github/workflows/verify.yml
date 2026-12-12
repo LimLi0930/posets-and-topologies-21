@@ -1,0 +1,67 @@
+name: Verify T(21)
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Check hashes and reproduce the Python totals
+        run: |
+          set -euo pipefail
+          sha256sum -c SHA256SUMS
+          python3 verify.py | diff -u result.txt -
+
+      - name: Install the requested Lean release
+        run: |
+          set -euo pipefail
+          version=$(sed -n 's/^leanprover\/lean4:v\([0-9.]*\)$/\1/p' lean-toolchain)
+          test -n "$version"
+          mkdir -p "$RUNNER_TEMP/lean"
+          curl --retry 3 -fsSL \
+            "https://github.com/leanprover/lean4/releases/download/v$version/lean-$version-linux.tar.zst" \
+            | tar --zstd -x -C "$RUNNER_TEMP/lean" --strip-components=1
+          echo "$RUNNER_TEMP/lean/bin" >> "$GITHUB_PATH"
+
+      - name: Build all four proof modules
+        run: |
+          lean --version
+          lake build
+
+      - name: Check theorem statements and axiom dependencies
+        run: |
+          set -euo pipefail
+          lake env lean Audit.lean | tee "$RUNNER_TEMP/axioms.log"
+          python3 - "$RUNNER_TEMP/axioms.log" <<'PY'
+          import pathlib, re, sys
+          expected = set(re.findall(r"^#print axioms (\S+)", pathlib.Path("Audit.lean").read_text(), re.M))
+          required = {"T21.Minima.fixedLabels", "T21.Anchor.fixed_four",
+                      "T21.Pivot.finite_deletion", "T21.Arithmetic.totals21_of_equations"}
+          if not required <= expected:
+              sys.exit("Missing core declarations in Audit.lean")
+          log = pathlib.Path(sys.argv[1]).read_text()
+          allowed = {"propext", "Quot.sound", "Classical.choice"}
+          found = set()
+          for name, deps in re.findall(r"'([^'\n]+)' (?:depends on axioms:\s*\[([^\]]*)\]|does not depend on any axioms)", log):
+              found.add(name)
+              extra = {x.strip() for x in deps.split(",") if x.strip()} - allowed
+              if extra:
+                  sys.exit(f"{name} uses unexpected axioms {sorted(extra)}")
+          if expected - found:
+              sys.exit(f"Missing axiom reports {sorted(expected - found)}")
+          print(f"Checked the axiom reports for {len(expected)} declarations.")
+          PY
+
+      - name: Run the separate table audit
+        run: lake env lean --run CheckTables.lean W20.tsv W21.tsv
