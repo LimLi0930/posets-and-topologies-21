@@ -26,7 +26,7 @@ lake env lean Audit.lean
 lake env lean --run CheckTables.lean W20.tsv W21.tsv
 ```
 
-第一条命令构建 [T21.lean](T21.lean) 导入的四个证明模块。第二条通过 [Audit.lean](Audit.lean) 显示主要结论及其依赖的公理。
+第一条命令构建 [T21.lean](T21.lean) 导入的证明模块。第二条通过 [Audit.lean](Audit.lean) 显示主要结论及其依赖的公理。
 
 | 模块 | Lean 内核核验的结论 |
 |---|---|
@@ -35,11 +35,17 @@ lake env lean --run CheckTables.lean W20.tsv W21.tsv
 | [Pivot.lean](Pivot.lean) · `finite_deletion` | 删点与还原互逆。对有限区间的可选图，原计数等于各合法分支的子图计数之和。 |
 | [Arithmetic.lean](Arithmetic.lean) · `totals21_of_equations` | 给定低阶数值、反链总数和 `Equations21` 中的分层与汇总方程，21 点偏序数和拓扑数唯一确定，等于本页列出的整数。 |
 
+### 从拓扑定义出发的证明
+
+[通用计数公式与剩余前提](PROOF.md) 说明了如何从开集公理推导对任意有限规模成立的斯特林变换和可选图计数公式。Lean 已无条件证明 $T(0)=1$、$T(1)=1$、$T(2)=4$、$T(3)=29$。对于 21 点，[Bridge.lean](Bridge.lean) 的 `actual_totals_of_inputs` 已经涉及按定义计数的拓扑与偏序，仍需要证明 `RequiredInputs` 中各项。
+
+### 数据核验
+
 第三条命令运行 [CheckTables.lean](CheckTables.lean)，读取两张表共 20,770 行，检查二面体轨道的覆盖与互斥、计数范围、多项式系数之和以及六个反链总数。它直接引用算术证明中的输入值。成功时最后一行是 `Both tables match all six antichain inputs.`。
 
 **证明范围**　表格检查属于程序运行结果。低阶计数、每行图计数和 C++ 实现仍需独立验证。上述模块没有把有限拓扑的定义、全部组合归约和原始枚举连接为端到端的形式化证明。
 
-**Scope in English.** Lean checks the fixed-label bijection, the four-label weight identity, the deletion recurrence and the conditional arithmetic for both totals. The separate table checker reads the supplied counts. The underlying enumeration and the full reduction from finite topologies remain outside the kernel proof.
+**Scope in English.** Lean checks the fixed-label bijection, the four-label weight identity, the deletion recurrence and the conditional arithmetic for both totals. The separate table checker reads the supplied counts. The general Stirling transform is proved from the open-set axioms, with unconditional totals through three points. The accelerated 21-point reduction and its enumeration still have [explicit proof obligations](PROOF.md).
 
 ## 下载与复核材料
 
