@@ -16,6 +16,31 @@ Run `python3 verify.py` with Python 3.10+ to reproduce the totals from the suppl
 
 这是一次计算结果，尚待外部独立复算。未作首创性或世界纪录认定。
 
+## Lean 4 形式化证明
+
+在仓库根目录使用 Lean 4.19.0，版本由 [lean-toolchain](lean-toolchain) 指定。只需 Lean 自带的库。两个原始 ZIP 保留发布时的内容，Lean 文件请从本仓库获取。
+
+```sh
+lake build
+lake env lean Audit.lean
+lake env lean --run CheckTables.lean W20.tsv W21.tsv
+```
+
+第一条命令构建 [T21.lean](T21.lean) 导入的四个证明模块。第二条通过 [Audit.lean](Audit.lean) 显示主要结论及其依赖的公理。
+
+| 模块 | Lean 内核核验的结论 |
+|---|---|
+| [Minima.lean](Minima.lean) · `fixedLabels` | 给定标签，恰有指定的 $k$ 个极小元的偏序，与少一个点、指定的 $k-1$ 个标签构成反链的偏序一一对应。 |
+| [Anchor.lean](Anchor.lean) · `fixed_four` | 对固定的四个标签，在每个有标号偏序恰好出现一次时，五点换锚使 12 个有序点对的权之和等于反链出现次数的 12 倍。代码将权乘二以使用整数，对应系数为 24。 |
+| [Pivot.lean](Pivot.lean) · `finite_deletion` | 删点与还原互逆。对有限区间的可选图，原计数等于各合法分支的子图计数之和。 |
+| [Arithmetic.lean](Arithmetic.lean) · `totals21_of_equations` | 给定低阶数值、反链总数和 `Equations21` 中的分层与汇总方程，21 点偏序数和拓扑数唯一确定，等于本页列出的整数。 |
+
+第三条命令运行 [CheckTables.lean](CheckTables.lean)，读取两张表共 20,770 行，检查二面体轨道的覆盖与互斥、计数范围、多项式系数之和以及六个反链总数。它直接引用算术证明中的输入值。成功时最后一行是 `Both tables match all six antichain inputs.`。
+
+**证明范围**　表格检查属于程序运行结果。低阶计数、每行图计数和 C++ 实现仍需独立验证。上述模块没有把有限拓扑的定义、全部组合归约和原始枚举连接为端到端的形式化证明。
+
+**Scope in English.** Lean checks the fixed-label bijection, the four-label weight identity, the deletion recurrence and the conditional arithmetic for both totals. The separate table checker reads the supplied counts. The underlying enumeration and the full reduction from finite topologies remain outside the kernel proof.
+
 ## 下载与复核材料
 
 - [精简包 T21.zip](T21.zip?raw=true) 包含源码、证明、计数表和验证程序。也可直接在本仓库根目录运行验证程序。

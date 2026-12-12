@@ -1,0 +1,7 @@
+name = "topologies21"
+version = "0.1.0"
+defaultTargets = ["T21"]
+
+[[lean_lib]]
+name = "T21"
+roots = ["T21", "Minima", "Anchor", "Pivot", "Arithmetic"]
