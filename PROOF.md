@@ -56,15 +56,36 @@ Lean 内核已经证明两个可执行算法对每个自然数 $n$ 都返回这�
 | 归并 | [Multinomial](Multinomial.lean) 证明每个有序七元组的多项式系数。[WheelSum](WheelSum.lean) 证明总权重为 $7^n$ 和二元反链的按组求和公式。[TupleSums](TupleSums.lean) 将三元、四元反链按组求和，其中四元项先固定两个有序颜色，再按其余 16 个点的组大小求和。 |
 | 精确整数 | [Arithmetic](Arithmetic.lean) 给出分层方程的唯一解。[Bridge](Bridge.lean) 把实际基数连接到这些方程。[Crosscheck](Crosscheck.lean) 证明可用另三个下闭集矩替代三个反链数。 |
 
+## 斯特林反演能确定什么
+
+由于 $S(n,n)=1$，把最后一项单独取出，得到 [Bridge.split_last](Bridge.lean) 的等式
+
+$$
+T(n)=P(n)+\sum_{k=0}^{n-1} S(n,k)P(k).
+$$
+
+例如，0 到 8 点的偏序数已经证明。它们在第 9 行的贡献是 $18\,749\,246\,912$。给定 $T(9)=63\,260\,289\,423$，减去这部分便得到 $P(9)=44\,511\,042\,511$。再用这个值处理第 10 行，一直算到第 20 行。
+
+[StirlingInputs.lean](StirlingInputs.lean) 把上述过程分为几个可分别审查的结论。
+
+| 定理 | 前提与结论 |
+|---|---|
+| `numeric` | `decide` 核对两张整数表的 12 个算术等式。这里还没有把表中数值认定为实际基数。 |
+| `step`、`recover` | 消去两边相同的低阶贡献，再用强归纳从 12 个拓扑数恢复 0 到 20 点的偏序数。 |
+| `past_iff` | `PastT ↔ PastP`。两边分别断言 9 到 20 点的实际拓扑数或偏序数与对应表格一致。 |
+| `difference21`、`targets_iff` | 假设 `PastT`，得到 $T(21)-P(21)=499565453958384831854545458848750937008165748$，从而两个 21 点目标等价。要确定总数还需算出其中一个目标。 |
+
 ## 21 点整数还需要哪些证明
 
-主定理 [Cited.totals](Cited.lean) 以 `LowerCounts` 引用 22 个[文献数据推得的低阶结果](SOURCES.md)，以 `WheelChecks` 表示本项目还需核验的 3 个轮图加权和。`Cited.equivalent` 证明这两组前提合起来等价于 [Bridge.RequiredInputs](Bridge.lean) 的 **25 个数值等式**。
+[StirlingInputs.totals](StirlingInputs.lean) 选用低阶拓扑数。[Cited.totals](Cited.lean) 选用低阶偏序数。两者都保留 10 个下闭集矩和 3 个轮图加权和。`StirlingInputs.equivalent` 与 `Cited.equivalent` 分别证明这两种前提都等价于 [Bridge.RequiredInputs](Bridge.lean) 的 **25 个数值等式**。这是这条证明路线的一组充分条件，其他路线可以选用不同的输入。
 
 | 对象 | 待证的范围 | 项数 |
 |---|---|---:|
-| 低阶偏序数 | $P(9),\ldots,P(20)$ 与 `Arithmetic.prior` 一致 | 12 |
-| 反链总数 | $A_2(20), A_3(20), A_4(20)$ 分别与 `a2`、`a3`、`a4` 一致 | 3 |
+| 低阶总数 | $T(9),\ldots,T(20)$ 与 `StirlingInputs.table` 一致，或等价地，$P(9),\ldots,P(20)$ 与 `Arithmetic.prior` 一致 | 12 |
 | 下闭集矩 | $G_{21}[m]=\sum_{\lvert Q\rvert=m}d(Q)^{21-m}$ 与 `g21` 一致，$6\le m\le15$，$d(Q)$ 是下闭集数 | 10 |
+| 反链总数 | $A_2(20), A_3(20), A_4(20)$ 分别与 `a2`、`a3`、`a4` 一致 | 3 |
+
+这里 $P(m)$ 只数偏序的个数。下闭集矩还要知道这些偏序各有多少个下闭集，反链总数则要按每个偏序中的反链出现次数求和。斯特林反演只处理第一行。定理里的 `ms` 和 `ts` 是有限枚举，[WheelSum.profiles](WheelSum.lean) 已证明它们存在。给定枚举后，三项加权和仍需证明。
 
 [Crosscheck.equivalent](Crosscheck.lean) 证明上述条件等价于核验 12 个偏序数和 $6\le m\le18$ 的 13 个下闭集矩。这是同一组任务的另一种表达，验证其中一条路线就足够了。16 至 18 点的矩在这里是待核验的目标值。
 
@@ -77,12 +98,15 @@ Lean 内核已经证明两个可执行算法对每个自然数 $n$ 都返回这�
 ```sh
 lake build
 lake env lean Audit.lean
-lake env lean --run CheckTables.lean W20.tsv W21.tsv
 python3 verify.py --sources
+lake env lean --run CheckTables.lean report inputs.json W21.tsv
+lake env lean --run CheckTables.lean W20.tsv W21.tsv
 python3 verify.py
 ```
 
 [Audit.lean](Audit.lean) 打印主要定理的类型、前提结构和公理依赖。一个定理所需的形参不会出现在 `#print axioms` 的列表里，核查时要同时看类型。仓库的 CI 只允许 `propext`、`Classical.choice` 和 `Quot.sound` 三项标准依赖。
+
+在输出中查找 `T21.StirlingInputs.totals`，可看到 `ht`、`g`、`w` 三个证明参数。它们依次对应上表三行。[复核报告](SOURCES.md)打印每一项的计算值。要得到无条件的十进制结果，还需要为这些等式提供内核接受的证明，或用其他证明直接确定总数。
 
 ### 复现计算证书
 

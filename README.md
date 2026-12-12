@@ -41,15 +41,38 @@ lake env lean --run CheckTables.lean W20.tsv W21.tsv
 
 Lean 内核已无条件核验 $0\le n\le 8$ 的具体整数，包括 $P(8)=431723379$、$T(8)=642779354$。对 21 点，[最后六层](HighLayers.lean) 和 [7 个独立轮图代表](Rows.lean) 的具体计数也已通过内核检查。
 
-**21 点的十进制总数仍为有条件结论。** [Cited.lean](Cited.lean) 将前提分为两组。`LowerCounts` 引用 Rafael Ayala 的[公开数据与论文](SOURCES.md)，涉及 12 个低阶偏序数与 10 个下闭集矩。`WheelChecks` 单列本项目的 3 个轮图加权和。[Crosscheck.lean](Crosscheck.lean) 证明也可改验 12 个偏序数和 13 个下闭集矩。
+### 21 点的形式化归约与验证边界
+
+**已知 1 到 20 点的拓扑数，可以算出 21 点上有多少个拓扑含不可区分的点。** 把不可区分的点分到同一块，每个这样的拓扑就对应一个至多含 20 块的划分和块上的一个偏序。还要计入所有点都能区分的情形，这一项恰好是 $P(21)$。由于 8 点及以下的数值已有证明，[StirlingInputs.difference21](StirlingInputs.lean) 只需给定 $T(9)$ 到 $T(20)$ 即可推出
+
+$$
+T(21)=P(21)+499565453958384831854545458848750937008165748.
+$$
+
+**Lean 对两个 21 点整数的证明仍有前提。** [StirlingInputs.totals](StirlingInputs.lean) 把当前轮图路线的前提列为三组共 25 个数值等式。
+
+| 待核验的量 | 项数 | 数据来源与核对方式 |
+|---|---:|---|
+| 低阶拓扑数 $T(9)$ 至 $T(20)$ | 12 | 用低阶偏序数作斯特林变换。9 至 18 点可对照 [OEIS A000798](https://oeis.org/A000798)，19、20 点可对照 Ayala 的 [19 点论文](https://arxiv.org/abs/2606.31526)和 [20 点论文表 2](https://arxiv.org/pdf/2612.07927#page=13)。 |
+| 下闭集矩 $G(m,21-m)$，$6\le m\le15$ | 10 | 从 [Ayala 的直方图](SOURCES.md)逐项计算。它们给出按极小元个数分层时所需的额外信息。 |
+| 20 点偏序中的反链总数 $A_2,A_3,A_4$ | 3 | 本项目用 [W21.tsv](W21.tsv) 加权求和，分别用于 21 点恰有 3、4、5 个极小元的情形。 |
+
+[StirlingInputs.past_iff](StirlingInputs.lean) 证明第一行可以换成 [Cited.totals](Cited.lean) 的 12 个低阶偏序数，**两套总数只取一套**。其余 13 项仍需核验。推导见[证明指南](PROOF.md)，数据来源和逐项复核方法见[来源说明](SOURCES.md)。
 
 ### 数据核验
 
-第三条命令运行 [CheckTables.lean](CheckTables.lean)，读取两张表共 20,770 行，检查二面体轨道的覆盖与互斥、计数范围、多项式系数之和以及六个反链总数。它直接引用算术证明中的输入值。成功时最后一行是 `Both tables match all six antichain inputs.`。
+完成 `lake build` 后，在仓库根目录运行下面两条命令，可从文献数据重建低阶输入，再逐项打印并核对上述 25 个目标值。
+
+```sh
+python3 verify.py --sources
+lake env lean --run CheckTables.lean report inputs.json W21.tsv
+```
+
+要同时核对 20 和 21 点的轮图，运行 `lake env lean --run CheckTables.lean W20.tsv W21.tsv`。[CheckTables.lean](CheckTables.lean) 读取两张表共 20,770 行，检查二面体轨道的覆盖与互斥、计数范围、多项式系数之和以及六个反链总数。成功时最后一行是 `Both tables match all six antichain inputs.`。
 
 两张表的运行时核验以提供的图计数为输入。要验证完整的 21 点整数，还需对大规模计数给出可由内核复核的证书或其他证明。C++ 实现未作形式化验证。
 
-**Scope in English.** Lean proves that two executable algorithms count labeled topologies for every finite size, starting from the open-set axioms. Exact counts through eight labels, the top six layers at 21 labels and seven individual W21 entries have unconditional proofs. The decimal totals for 21 labels remain conditional on [25 numerical equalities](PROOF.md). The separate TSV audit checks coverage and sums using the supplied graph counts.
+**Scope in English.** Lean proves that two executable algorithms count labeled topologies for every finite size, starting from the open-set axioms. Exact counts through eight labels, the top six layers at 21 labels and seven individual W21 entries have unconditional proofs. The decimal totals for 21 labels remain conditional on [25 numerical equalities](PROOF.md). [Stirling inversion](StirlingInputs.lean) lets us use either the 12 topology counts or the 12 poset counts for sizes 9 through 20. The current reduction also uses ten ideal moments and three weighted wheel sums. The runtime report checks these values against the supplied data.
 
 ## 下载与复核材料
 

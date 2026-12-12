@@ -190,3 +190,23 @@ import T21
 #print axioms T21.Cited.inputs
 #print axioms T21.Cited.equivalent
 #print axioms T21.Cited.totals
+
+-- Use one lower-order sequence at a time. The last two groups stay explicit.
+#print T21.StirlingInputs.PastT
+#print T21.StirlingInputs.PastP
+#check T21.StirlingInputs.numeric
+#check T21.StirlingInputs.step
+#check T21.StirlingInputs.recover
+#check T21.StirlingInputs.past_iff
+#check T21.StirlingInputs.difference21
+#check T21.StirlingInputs.targets_iff
+#check T21.StirlingInputs.equivalent
+#check T21.StirlingInputs.totals
+#print axioms T21.StirlingInputs.numeric
+#print axioms T21.StirlingInputs.step
+#print axioms T21.StirlingInputs.recover
+#print axioms T21.StirlingInputs.past_iff
+#print axioms T21.StirlingInputs.difference21
+#print axioms T21.StirlingInputs.targets_iff
+#print axioms T21.StirlingInputs.equivalent
+#print axioms T21.StirlingInputs.totals

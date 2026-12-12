@@ -1,14 +1,17 @@
 import Std
-import Arithmetic
+import Lean.Data.Json
+import StirlingInputs
 
 /-!
 # Runtime audit of the two wheel tables
 
     lake env lean --run CheckTables.lean PATH_TO_W20.tsv PATH_TO_W21.tsv
+    lake env lean --run CheckTables.lean report inputs.json PATH_TO_W21.tsv
 
 This is an executable file check. It connects the supplied data to the six
 antichain inputs of Arithmetic.lean, but the kernel does not certify this
 execution. In particular the check does not recompute the individual W values.
+The second command lists the 12 + 10 + 3 numerical targets of StirlingInputs.totals.
 -/
 
 namespace T21.CheckTables
@@ -37,6 +40,32 @@ def large : Targets where
   a2 := Arithmetic.a2
   a3 := Arithmetic.a3
   a4 := Arithmetic.a4
+
+/-- Compare the two arrays used at 21 points with Lean's constants. The
+    companion command `python3 verify.py --sources` rebuilds the JSON from
+    the cited data. The middle array is used only in the 20-point check. -/
+def auditLower (file : String) : IO Unit := do
+  let raw ← IO.FS.readFile file
+  let parsed : Except String (List (Array Nat)) := Lean.Json.parse raw >>= Lean.fromJson?
+  let .ok [p, _, g] := parsed
+    | throw <| IO.userError s!"{file}: expected three arrays of natural numbers"
+  if p.size != 21 || g.size != 16 then
+    throw <| IO.userError s!"{file}: expected 21 poset counts and 16 moments for N=21"
+  for n in [0:21] do
+    if p[n]! != Arithmetic.prior n then
+      throw <| IO.userError s!"{file}: P({n}) differs from Arithmetic.prior"
+  for n in [9:21] do
+    let mut t := 0
+    for k in [0:n+1] do
+      t := t + Arithmetic.stirling n k * p[k]!
+    if t != StirlingInputs.table n then
+      throw <| IO.userError s!"{file}: T({n}) differs from StirlingInputs.table"
+    IO.println s!"T({n})={t}"
+  for m in [0:16] do
+    if g[m]! != Arithmetic.g21 m then
+      throw <| IO.userError s!"{file}: G({m},{21-m}) differs from Arithmetic.g21"
+    if 6 ≤ m then
+      IO.println s!"G({m},{21-m})={g[m]!}"
 
 abbrev fact := Arithmetic.factorial
 
@@ -125,9 +154,13 @@ end T21.CheckTables
 
 def main (args : List String) : IO Unit := do
   match args with
+  | ["report", lower, file21] =>
+    T21.CheckTables.auditLower lower
+    T21.CheckTables.audit file21 T21.CheckTables.large
+    IO.println "All 25 numerical targets match the supplied data (runtime check only)."
   | [file20, file21] =>
     T21.CheckTables.audit file20 T21.CheckTables.small
     T21.CheckTables.audit file21 T21.CheckTables.large
     IO.println "Both tables match all six antichain inputs."
   | _ =>
-    throw <| IO.userError "Usage: lake env lean --run CheckTables.lean W20.tsv W21.tsv"
+    throw <| IO.userError "Usage: lake env lean --run CheckTables.lean [W20.tsv | report inputs.json] W21.tsv"
